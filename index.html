@@ -158,6 +158,17 @@ header h1,.lgBox h1{font-family:'ODias',Impact,'Arial Black',sans-serif;font-wei
  94%{text-shadow:4px 0 rgba(0,229,255,.9),-5px 0 rgba(255,30,30,1),0 3px 10px rgba(0,0,0,.55);transform:translateX(-3px)}
  96%{text-shadow:-3px 0 rgba(0,229,255,.9),3px 0 rgba(255,30,30,.95),0 3px 10px rgba(0,0,0,.55);transform:translateX(1px)}}
 @media(prefers-reduced-motion:reduce){header h1,.lgBox h1{animation:none}}
+.pill.vivo{background:#3a0f0f;color:#ff6b6b}
+.tb{width:100%;border-collapse:collapse;font-size:14px;table-layout:auto}
+.tb th{font-size:11px;letter-spacing:.06em;color:var(--mut);text-align:center;padding:4px 2px 6px;font-weight:600;text-transform:uppercase;border-bottom:1px solid #3a2222}
+.tb td{padding:9px 2px;text-align:center;border-bottom:1px solid #241a1a;vertical-align:middle}
+.tb th.nm,.tb td.nm{text-align:left;padding-left:6px;width:100%}.tb td.nm{font-weight:600;line-height:1.25}
+.tb td:nth-child(1){width:34px}.tb td:nth-child(2){width:40px}.tb td:nth-child(n+4){width:30px}.tb td.pc{width:46px}
+.rw{cursor:pointer}.rw:active{background:#1d1414}.rw[aria-expanded=true]{background:#171010}
+.ps span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;color:var(--mut)}
+.ps .p1{background:#f2b01e;color:#1a1200}.ps .p2{background:#c9ced6;color:#111}.ps .p3{background:#c08457;color:#1a0d00}
+.mvu{color:var(--g);font-weight:700;font-size:12px}.mvd{color:var(--r);font-weight:700;font-size:12px}.mv0{color:var(--mut);font-size:12px}.mvn{color:var(--y);font-size:13px}
+.dr td{padding:0 0 10px 8px;text-align:left;border-bottom:1px solid #241a1a}.dr .sg{margin:6px 0 10px}
 @media(max-width:560px){.tk img{width:48px;height:48px}}
 </style>
 </head>
@@ -211,6 +222,9 @@ header h1,.lgBox h1{font-family:'ODias',Impact,'Arial Black',sans-serif;font-wei
 <h2>Personalizar painel</h2>
 <p class="mk" style="margin:0 0 6px">Marque o que aparece no painel e use ▲ ▼ para mudar a ordem.</p>
 <div id="lay"></div>
+<h2>Cards dos KPIs</h2>
+<p class="mk" style="margin:0 0 6px">Marque os cards que aparecem em KPIs e mude a ordem com ▲ ▼.</p>
+<div id="layK"></div>
 <button class="s" id="layReset" type="button" style="margin-top:8px">Restaurar padrão</button>
 <h2>Acesso</h2>
 <button class="s" id="btnSair" type="button">🔒 Bloquear e sair</button>
@@ -267,6 +281,7 @@ header h1,.lgBox h1{font-family:'ODias',Impact,'Arial Black',sans-serif;font-wei
 <div class="card" data-blk="chCp"><h2>Campeonato</h2><div id="chCp"></div></div>
 <div class="card" data-blk="chO"><h2>Faixa de odd</h2><div id="chO"></div></div>
 <div class="card" data-blk="chC"><h2>Casa</h2><div id="chC"></div></div>
+<div class="card" data-blk="chMo"><h2>Pré-live x Ao vivo</h2><div id="chMo"></div></div>
 </div>
 </section>
 </main>
@@ -279,7 +294,8 @@ const $=s=>document.querySelector(s);
 const KEY='odias_bilhetes_v1';
 const META_KEY='odias_sync_v1';let syncOff=false;
 let OCULTAR=false;try{OCULTAR=localStorage.getItem('odias_ocultar')==='1'}catch(e){}
-const BLOCOS=[['kpis','KPIs'],['metaD','Meta de lucro diária'],['metaM','Meta total / mensal'],['chB','Evolução da banca'],['chTA','TA diária vs meta'],['chLD','Lucro diário'],['chTM','TA mensal vs meta'],['chT','Evolução diária — lucro acumulado'],['chSM','Simples x Múltipla'],['chR','Green / Red / Reembolso'],['chS','Ranking: Esporte'],['chM','Ranking: Mercado'],['chTm','Ranking: Time apostado'],['chPl','Ranking: Jogador apostado'],['chCp','Ranking: Campeonato'],['chO','Ranking: Faixa de odd'],['chC','Ranking: Casa']];
+const KPIS=['Banca inicial','Banca atual','Lucro / Prejuízo','ROI','Yield (filtro)','TA (filtro)','Retornado','Odd média','Melhor bilhete','Pior bilhete','Em aberto'];
+const BLOCOS=[['kpis','KPIs'],['metaD','Meta de lucro diária'],['metaM','Meta total / mensal'],['chB','Evolução da banca'],['chTA','TA diária vs meta'],['chLD','Lucro diário'],['chTM','TA mensal vs meta'],['chT','Evolução diária — lucro acumulado'],['chSM','Simples x Múltipla'],['chR','Green / Red / Reembolso'],['chS','Ranking: Esporte'],['chM','Ranking: Mercado'],['chTm','Ranking: Time apostado'],['chPl','Ranking: Jogador apostado'],['chCp','Ranking: Campeonato'],['chO','Ranking: Faixa de odd'],['chC','Ranking: Casa'],['chMo','Pré-live x Ao vivo']];
 
 function meta(){try{return Object.assign({dirty:false,lastRemote:'',pub:''},JSON.parse(localStorage.getItem(META_KEY)||'{}'))}catch(e){return{dirty:false,lastRemote:'',pub:''}}}
 function setMeta(m){try{localStorage.setItem(META_KEY,JSON.stringify(m))}catch(e){}statusSync()}
@@ -382,7 +398,8 @@ function normMarket(m,ev,jog){
 function teamIn(ev,sel){sel=(sel||'').toLowerCase();return(ev||'').split(/ x /i).map(z=>z.trim()).find(z=>z&&sel.includes(z.toLowerCase()))||''}
 const SELX=/(^|\s)(mais|menos|acima|abaixo|over|under|sim|n[aã]o|empate)\b|\d[.,]\d|\([A-Za-z]{2,4}\)/i;
 const MKC=/^\(?\s*incluindo|prorroga[cç][aã]o\)?$|^\)$/i;
-const isSel=l=>!MKC.test(l)&&!/mais de\/menos de|mais\/menos/i.test(l)&&(/\([A-Za-z]{2,4}\)\s*\S/.test(l)||/^(mais|menos|acima|abaixo|over|under)\s/i.test(l)||/^(sim|n[aã]o|empate)$/i.test(l));
+const NEST=/\(\s*[^()]+?\s*\(\s*[A-Za-z]{2,4}\s*\)\s*\)?/;
+const isSel=l=>!MKC.test(l)&&!NEST.test(l)&&!/mais de\/menos de|mais\/menos/i.test(l)&&(/\([A-Za-z]{2,4}\)\s*\S/.test(l)||/^(mais|menos|acima|abaixo|over|under)\s/i.test(l)||/^(sim|n[aã]o|empate)$/i.test(l));
 function parseLeg(ls,date){
   let odd=NaN;
   ls=ls.map((l,i)=>{
@@ -401,9 +418,11 @@ function parseLeg(ls,date){
   if(!groups.length)groups.push({mk:'',sel:''});
   return groups.map(g=>{
     const sel=g.sel.replace(/\s+[OoQ0©®@]$/,'').trim();
-    const pl=sel.match(/^(.+?)\s*\(([A-Za-z]{2,4})\)\s*(.*)$/),jog=pl?pl[1].trim():'',linha=pl?pl[3].trim():sel;
-    const nm=normMarket(g.mk,ev,jog),sp=sportOf(ev,nm.m,sel);
-    return{evento:ev,mercado:nm.m,jogador:jog,selecao:linha,odd:groups.length===1?odd:null,esporte:sp[0],campeonato:sp[1],time:nm.t||(pl?teamByCode(ev,pl[2]):'')||teamIn(ev,sel),dataEvento:date};
+    let mk=g.mk,jn='',cn='';const n0=mk.match(NEST);
+    if(n0){const m2=n0[0].match(/\(\s*([^()]+?)\s*\(\s*([A-Za-z]{2,4})\s*\)/);if(m2){jn=m2[1].trim();cn=m2[2]}mk=mk.replace(n0[0],' ').replace(/\s+/g,' ').trim()}
+    const pl=sel.match(/^(.+?)\s*\(([A-Za-z]{2,4})\)\s*(.*)$/),jog=pl?pl[1].trim():jn,linha=pl?pl[3].trim():sel,cod=pl?pl[2]:cn;
+    const nm=normMarket(mk,ev,jog),sp=sportOf(ev,nm.m,sel);
+    return{evento:ev,mercado:nm.m,jogador:jog,selecao:linha,odd:groups.length===1?odd:null,esporte:sp[0],campeonato:sp[1],time:nm.t||(cod?teamByCode(ev,cod):'')||teamIn(ev,sel),dataEvento:date};
   });
 }
 function parse(text){
@@ -496,7 +515,7 @@ function setLegRes(b,idx,res){
 function legRowB(b,p,i){
   const prev=legsOf(b)[i-1],showEv=!prev||prev.evento!==p.evento,r=resOf(b,p),multi=legsOf(b).length>1,pick=[p.jogador,p.selecao].filter(Boolean).join(' · ');
   const btn=(v)=>`<button type="button" class="s lb${r===v?' on '+v.toLowerCase():''}" data-a="leg" data-i="${i}" data-v="${v}">${v}</button>`;
-  return `<div class="lgx">${showEv?`<div class="ev">${ico(p.esporte||b.esporte)} ${esc(p.evento||'(sem evento)')}</div>`:''}<div class="mk">${esc(p.mercado)}</div><div class="sel">${esc(pick)}${p.odd?` <span class="mk">@ ${(+p.odd).toFixed(2)}</span>`:''}${r?` <span class="pill ${r.toLowerCase()}">${r}</span>`:''}</div>${multi?`<div class="lbs">${btn('Green')}${btn('Red')}${btn('Anulada')}</div>`:''}</div>`;
+  return `<div class="lgx">${showEv?`<div class="ev">${ico(p.esporte||b.esporte)} ${esc(p.evento||'(sem evento)')}</div>`:''}<div class="mk">${esc(p.mercado)}</div><div class="sel">${esc(pick)}${p.odd?` <span class="mk">@ ${(+p.odd).toFixed(2)}</span>`:''}${p.momento?` <span class="pill${p.momento==='Ao vivo'?' vivo':''}">${p.momento==='Ao vivo'?'🔴 ':''}${p.momento}</span>`:''}${r?` <span class="pill ${r.toLowerCase()}">${r}</span>`:''}</div>${multi?`<div class="lbs">${btn('Green')}${btn('Red')}${btn('Anulada')}</div>`:''}</div>`;
 }
 
 /* ---------- importação ---------- */
@@ -534,18 +553,19 @@ async function handle(files){
 
 const SPORTS=['Futebol','Basquete','Hóquei no Gelo','Futebol Americano','Beisebol','Tênis','Vôlei','Futsal','MMA','Fórmula 1','E-sports','Outro'];
 const fld=(l,k,v,t='text',x='',a='data-k')=>`<div><label>${l}</label><input ${a}="${k}" type="${t}" value="${esc(v)}" ${x}></div>`;
+function sugMomento(p,data){const a=new Date(data),b=new Date(p.dataEvento);return(p.dataEvento&&data&&!isNaN(a)&&!isNaN(b)&&a>=b)?'Ao vivo':'Pré-live'}
 function legBlock(p){
   const sp=!p.esporte||SPORTS.includes(p.esporte)?SPORTS:[...SPORTS,p.esporte],P=(l,k,t='text',x='')=>fld(l,k,p[k]||'',t,x,'data-p');
   return `<div class="leg"><div class="lh"><b class="ln"></b><button class="d rm" type="button">Remover</button></div><div class="grid">
   ${P('Evento','evento')}${P('Mercado apostado','mercado')}${P('Jogador','jogador')}${P('Linha da aposta','selecao')}${P('Odd','odd','number','step="0.01"')}
   <div><label>Esporte</label><select data-p="esporte">${sp.map(s=>`<option ${s===(p.esporte||'Futebol')?'selected':''}>${s}</option>`).join('')}</select></div>
-  ${P('Campeonato','campeonato')}${P('Time apostado','time')}${P('Data do evento','dataEvento','datetime-local')}<div><label>Resultado da seleção</label><select data-p="res">${['','Green','Red','Anulada'].map(v=>`<option value="${v}" ${v===(p.res||'')?'selected':''}>${v||'Pendente'}</option>`).join('')}</select></div></div></div>`;
+  ${P('Campeonato','campeonato')}${P('Time apostado','time')}${P('Data do evento','dataEvento','datetime-local')}<div><label>Momento da aposta</label><select data-p="momento">${['Pré-live','Ao vivo'].map(v=>`<option ${v===(p.momento||'Pré-live')?'selected':''}>${v}</option>`).join('')}</select></div><div><label>Resultado da seleção</label><select data-p="res">${['','Green','Red','Anulada'].map(v=>`<option value="${v}" ${v===(p.res||'')?'selected':''}>${v||'Pendente'}</option>`).join('')}</select></div></div></div>`;
 }
 function addDraft(o){
   const d=document.createElement('div');d.className='tk aberto';
   const legs=o.legs&&o.legs.length?o.legs:[{}];
   d.innerHTML=`<div class="top">${o.img?`<img src="${o.img}" alt="Bilhete">`:''}<div class="inf"><b>${o.edit?'Editando bilhete salvo':'Confira os dados lidos'}</b><div class="mk">${o.edit?legs.length+' seleção(ões)':o.raw?legs.length+' seleção(ões) reconhecida(s)':'Preenchimento manual'}</div>${o.raw?`<details><summary>Texto reconhecido</summary><pre>${esc(o.raw)}</pre></details>`:''}</div></div>
-  <div class="legs">${legs.map(legBlock).join('')}</div>
+  <div class="legs">${legs.map(p=>legBlock({...p,momento:p.momento||sugMomento(p,o.data)})).join('')}</div>
   <div class="act"><button class="s" type="button" data-add>+ Adicionar seleção</button></div>
   <div class="grid">
   ${fld('Odd total','odd',isNaN(o.odd)?'':o.odd||'','number','step="0.01"')}${fld('Valor apostado (R$)','stake',isNaN(o.stake)?'':o.stake||'','number','step="0.01" placeholder="oculto? informe"')}
@@ -679,13 +699,18 @@ function detail(d,sub){
   return Object.entries(gm).sort((a,b)=>b[1].length-a[1].length).map(([k,xs])=>{
     const g=xs.filter(x=>x.r==='Green').length,r=xs.filter(x=>x.r==='Red').length;
     return `<div class="sg"><div class="sh"><b>${esc(k)}</b><span><span class="pos">${g}G</span> · <span class="neg">${r}R</span>${g+r?' · '+(g/(g+r)*100).toFixed(0)+'%':''}</span></div>`+
-      xs.map(x=>`<div class="sl"><div>${esc(x.p.selecao||'—')} <span class="mk">@ ${x.p.odd?(+x.p.odd).toFixed(2).replace('.',','):'—'}</span> <b class="${RC[x.r]||''}">${x.r||'Pendente'}</b></div><small>${ico(x.p.esporte||x.b.esporte)} ${esc(x.p.evento||'')}${x.p.jogador?' · '+esc(x.p.jogador):''} · ${dstr(tm(x.p.dataEvento||x.b.data))} · ${esc(x.b.tipo)}</small></div>`).join('')+'</div>'}).join('');
+      xs.map(x=>`<div class="sl"><div>${esc(x.p.selecao||'—')} <span class="mk">@ ${x.p.odd?(+x.p.odd).toFixed(2).replace('.',','):'—'}</span> <b class="${RC[x.r]||''}">${x.r||'Pendente'}</b></div><small>${ico(x.p.esporte||x.b.esporte)} ${esc(x.p.evento||'')}${x.p.jogador?' · '+esc(x.p.jogador):''} · ${dstr(tm(x.p.dataEvento||x.b.data))} · ${esc(x.b.tipo)}${x.p.momento?' · '+(x.p.momento==='Ao vivo'?'🔴 ':'')+x.p.momento:''}</small></div>`).join('')+'</div>'}).join('');
 }
-function rank(el,rows,sub){
+function rank(el,rows,sub,prev){
   if(!rows.length){el.innerHTML='<div class="msg">Sem seleções com Green ou Red. Marque o resultado de cada seleção na aba BILHETES.</div>';return}
-  rows=rows.sort((a,b)=>b.g/b.n-a.g/a.n||b.g-a.g||a.r-b.r||b.n-a.n).slice(0,8);
-  el.innerHTML=rows.map((x,i)=>`<button type="button" class="rk" aria-expanded="false"><span class="md">${i+1}</span><span class="rn">${rankIc(x)}${esc(x.k)}<small>${(x.g/x.n*100).toFixed(0)}% de acerto · ${x.n} ap.</small></span><span class="rg2"><span class="pos">${x.g}G</span> · <span class="neg">${x.r}R</span></span><span class="ch">▸</span></button><div class="dtl" hidden>${detail(x.d,sub)}</div>`).join('')+'<div class="msg" style="padding:6px 0 0;text-align:left;font-size:12px">Toque num item para ver o que foi apostado. Critério: % de acerto, depois mais Greens, menos Reds e mais apostas. Conta o resultado de cada seleção, não do bilhete.</div>';
-  el.onclick=e=>{const b=e.target.closest('.rk');if(!b||!el.contains(b))return;const d=b.nextElementSibling;d.hidden=!d.hidden;b.setAttribute('aria-expanded',String(!d.hidden))};
+  const ord=(a,b)=>b.g/b.n-a.g/a.n||b.g-a.g||a.r-b.r||b.n-a.n;
+  rows=rows.slice().sort(ord);
+  const pp={},tem=!!(prev&&prev.length);if(tem)prev.slice().sort(ord).forEach((x,i)=>pp[x.k]=i);
+  const mv=(x,i)=>{if(!tem)return'<span class="mv0">–</span>';const o=pp[x.k];if(o===undefined)return'<span class="mvn" title="Novo no ranking">★</span>';const d=o-i;return d>0?`<span class="mvu">▲${d}</span>`:d<0?`<span class="mvd">▼${-d}</span>`:'<span class="mv0">▬</span>'};
+  const body=rows.slice(0,10).map((x,i)=>`<tr class="rw" tabindex="0" aria-expanded="false"><td class="ps"><span class="${i<3?'p'+(i+1):''}">${i+1}</span></td><td>${mv(x,i)}</td><td class="nm">${rankIc(x)}${esc(x.k)}</td><td>${x.n}</td><td class="pos">${x.g}</td><td class="neg">${x.r}</td><td class="pc"><b>${(x.g/x.n*100).toFixed(0)}%</b></td></tr><tr class="dr" hidden><td colspan="7">${detail(x.d,sub)}</td></tr>`).join('');
+  el.innerHTML=`<table class="tb"><thead><tr><th>#</th><th></th><th class="nm">Item</th><th title="Apostas (Green + Red)">J</th><th>G</th><th>R</th><th>%</th></tr></thead><tbody>${body}</tbody></table><div class="msg" style="padding:8px 0 0;text-align:left;font-size:12px">Toque numa linha para ver o que foi apostado. J = apostas, G = greens, R = reds, % = acerto. ▲▼ = posições que o item subiu ou caiu com o último bilhete finalizado; ▬ = igual; ★ = novo. Critério: % de acerto, depois mais Greens, menos Reds e mais apostas. Conta o resultado de cada seleção, não do bilhete.</div>`;
+  el.onclick=e=>{const r=e.target.closest('.rw');if(!r||!el.contains(r))return;const d=r.nextElementSibling;d.hidden=!d.hidden;r.setAttribute('aria-expanded',String(!d.hidden))};
+  el.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('rw')){e.preventDefault();e.target.click()}};
 }
 function cmp(el,done){
   const T=['Simples','Múltipla'],col={'Simples':C.b,'Múltipla':C.v};
@@ -703,7 +728,7 @@ function donut(el,parts){
   s+=`<text x="60" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#f2f2f2">${tot}</text><text x="60" y="73" text-anchor="middle" font-size="10" fill="#9a9a9a">apostas</text></svg>`;
   el.innerHTML=`<div class="dn">${s}<div>${parts.map(p=>`<div class="dl"><i style="background:${p.c}"></i>${p.l}<b>${p.n}</b><small>${(p.n/tot*100).toFixed(0)}%</small></div>`).join('')}</div></div>`;
 }
-const K=(l,v,cls='',sub='')=>`<div class="kpi ${cls}"><small>${l}</small><b>${v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
+const K=(l,v,cls='',sub='')=>`<div class="kpi ${cls}" data-kid="${l}"><small>${l}</small><b>${v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
 const add=(m,k,b)=>{k=k||'(sem info)';const x=m[k]||(m[k]={n:0,g:0,r:0,i:0,l:0});x.n++;x.i+=stake(b);x.l+=profit(b);if(b.status==='Green')x.g++;if(b.status==='Red')x.r++};
 const rows=m=>Object.entries(m).map(([k,x])=>({k,...x}));
 
@@ -723,8 +748,10 @@ function renderAna(){
     bp.push({l:dl(day),v,c:x.res>0?C.g:x.res<0?C.r:x.mov>0?C.b:x.mov<0?C.y:C.m,f:!!x.mov,tip:`${dl(day)} · resultado ${sg(x.res)}${x.mov?' · movimentação '+sg(x.mov):''} → ${brl(v)}`})});
   const dep=banca.movs.filter(m=>m.tipo!=='Saque').reduce((a,m)=>a+m.valor,0),saq=banca.movs.filter(m=>m.tipo==='Saque').reduce((a,m)=>a+m.valor,0);
   const fin=banca.final!==''&&!isNaN(parseFloat(banca.final))?parseFloat(banca.final):null,cap=ini+dep;
-  $('#bnote').innerHTML=`Banca final calculada = inicial + depósitos − saques + lucro = <b>${brl(v)}</b>. Depósitos ${brl(dep)} · Saques ${brl(saq)}`+(fin!=null?` · Informada ${brl(fin)} (diferença ${sg(fin-v)})`:'');
+  const abertoAll=bets.filter(b=>b.status==='Aberto').reduce((a,b)=>a+stake(b),0),atual=v-abertoAll;
+  $('#bnote').innerHTML=`Banca final calculada = inicial + depósitos − saques + lucro − apostas em aberto = <b>${brl(atual)}</b>. Depósitos ${brl(dep)} · Saques ${brl(saq)}${abertoAll>0?' · Em aberto (descontado) '+brl(abertoAll):''}`+(fin!=null?` · Informada ${brl(fin)} (diferença ${sg(fin-atual)})`:'');
   $('#movs').innerHTML=banca.movs.slice().sort((a,b)=>tm(b.data)-tm(a.data)).map(m=>`<div class="mv"><span class="pill ${m.tipo==='Saque'?'cashout':'aberto'}">${m.tipo}</span><b>${brl(m.valor)}</b><small>${(m.data||'').split('-').reverse().join('/')}</small><button class="d" data-mid="${m.id}">Excluir</button></div>`).join('');
+  if(abertoAll>0&&bp.length>1)bp.push({l:'agora',v:atual,c:C.y,f:true,tip:`Agora · ${brl(abertoAll)} em apostas abertas descontados → ${brl(atual)}`});
   dayChart($('#chB'),bp.length>1?bp:[],{id:'B',aria:'Evolução da banca',meta:ini,metaLabel:'inicial',legend:1,empty:'Informe a banca inicial em Opções e finalize apostas ou lance depósitos/saques.'});
 
   /* metas */
@@ -753,10 +780,11 @@ function renderAna(){
   const gr=done.filter(b=>b.status==='Green').length,rd=done.filter(b=>b.status==='Red').length,rb=done.filter(b=>b.status==='Anulada'||b.status==='Cashout').length,dec=gr+rd;
   const oddm=done.length?done.reduce((a,b)=>a+ +b.odd,0)/done.length:0,pl=done.map(profit),best=pl.length?Math.max(...pl):0,worst=pl.length?Math.min(...pl):0;
   const acc=dec?gr/dec*100:null,mta=+banca.metaTA||0,lc=lucro>=0?'g':'r';
-  $('#kpis').innerHTML=K('Banca inicial',brl(ini))+K('Banca atual',brl(v),v>=cap-saq?'g':'r')+
+  $('#kpis').innerHTML=K('Banca inicial',brl(ini))+K('Banca atual',brl(atual),v>=cap-saq?'g':'r',abertoAll>0?brl(abertoAll)+' em aberto (já descontado)':'')+
     K('Lucro / Prejuízo',sg(lucro),lc,done.length+' finalizadas')+K('ROI',cap?sg(lucro/cap*100,n=>n.toFixed(1)+'%'):'—',lc,'sobre inicial + depósitos')+
     K('Yield (filtro)',inv?sg(lucro/inv*100,n=>n.toFixed(1)+'%'):'—',lc,'sobre '+brl(inv)+' apostados')+K('TA (filtro)',acc==null?'—':acc.toFixed(1)+'%',acc==null?'':(mta&&acc<mta?'r':'g'),`${gr}G · ${rd}R · ${rb}Reemb. · ${open.length}Pend.`)+
     K('Retornado',brl(rt))+K('Odd média',oddm?oddm.toFixed(2).replace('.',','):'—')+K('Melhor bilhete',sg(best),'g')+K('Pior bilhete',sg(worst),worst<0?'r':'')+K('Em aberto',open.length,'y',brl(open.reduce((a,b)=>a+stake(b),0))+' em jogo');
+  aplicarKpis();
   const dm={},mm={};
   done.forEach(b=>{const d=(b.data||'').slice(0,10)||'s/d';[[dm,d],[mm,d.slice(0,7)]].forEach(([m,k])=>{const x=m[k]||(m[k]={l:0,g:0,r:0});x.l+=profit(b);if(b.status==='Green')x.g++;if(b.status==='Red')x.r++})});
   const dd=d=>d.slice(8,10)+'/'+d.slice(5,7),mmf=d=>d.slice(5,7)+'/'+d.slice(2,4),days=Object.keys(dm).sort(),mons=Object.keys(mm).sort();
@@ -768,17 +796,21 @@ function renderAna(){
   cmp($('#chSM'),done);
   const cnt=s=>arr.filter(b=>b.status===s).length;
   donut($('#chR'),[{n:cnt('Green'),l:'Green',c:C.g},{n:cnt('Red'),l:'Red',c:C.r},{n:cnt('Anulada')+cnt('Cashout'),l:'Reembolso',c:C.y},{n:cnt('Aberto'),l:'Pendente',c:C.m}]);
-  const grpL=(kf,skip)=>{const m={};arr.forEach(b=>legsOf(b).forEach(p=>{let k=kf(p,b);if(!k){if(skip)return;k='(sem info)'}
-    const r=resOf(b,p),x=m[k]||(m[k]={g:0,r:0,n:0,d:[]});if(r==='Green')x.g++;else if(r==='Red')x.r++;x.n=x.g+x.r;x.d.push({b,p,r})}));
+  const decB=arr.filter(b=>legsOf(b).some(p=>['Green','Red'].includes(resOf(b,p))));
+  const ultimo=decB.length>1?decB.reduce((m,b)=>tm(b.data)>=tm(m.data)?b:m):null;
+  const grpL=(kf,skip,ex)=>{const m={};arr.forEach(b=>{if(b===ex)return;legsOf(b).forEach(p=>{let k=kf(p,b);if(!k){if(skip)return;k='(sem info)'}
+    const r=resOf(b,p),x=m[k]||(m[k]={g:0,r:0,n:0,d:[]});if(r==='Green')x.g++;else if(r==='Red')x.r++;x.n=x.g+x.r;x.d.push({b,p,r})})});
     return rows(m).filter(x=>x.n>0)};
   const byMk=p=>p.mercado,fx=o=>o<1.5?'Até 1,49':o<2?'1,50 a 1,99':o<3?'2,00 a 2,99':'3,00 ou mais';
-  rank($('#chS'),grpL((p,b)=>p.esporte||b.esporte),byMk);
-  rank($('#chM'),grpL(p=>p.mercado),p=>p.jogador||p.time||p.evento);
-  rank($('#chTm'),grpL(p=>p.time,1),byMk);
-  rank($('#chPl'),grpL(p=>p.jogador,1),byMk);
-  rank($('#chCp'),grpL((p,b)=>p.campeonato||b.campeonato,1),byMk);
-  rank($('#chO'),grpL((p,b)=>fx(+(p.odd||b.odd))),byMk);
-  rank($('#chC'),grpL((p,b)=>b.casa),byMk);
+  const RK=(id,kf,skip,sub)=>rank($(id),grpL(kf,skip),sub,ultimo?grpL(kf,skip,ultimo):null);
+  RK('#chS',(p,b)=>p.esporte||b.esporte,0,byMk);
+  RK('#chM',p=>p.mercado,0,p=>p.jogador||p.time||p.evento);
+  RK('#chTm',p=>p.time,1,byMk);
+  RK('#chPl',p=>p.jogador,1,byMk);
+  RK('#chCp',(p,b)=>p.campeonato||b.campeonato,1,byMk);
+  RK('#chO',(p,b)=>fx(+(p.odd||b.odd)),0,byMk);
+  RK('#chC',(p,b)=>b.casa,0,byMk);
+  RK('#chMo',p=>p.momento||'Não informado',0,byMk);
 }
 ['aD','aA'].forEach(i=>$('#'+i).addEventListener('input',renderAna));
 [['bIni','inicial',n=>parseFloat(n)||0],['bFim','final',n=>n],['mDia','metaD',n=>parseFloat(n)||0],['mMes','metaM',n=>parseFloat(n)||0],['mTA','metaTA',n=>parseFloat(n)||0],['mDias','metaDias',n=>parseInt(n)||0],['mIni','metaIni',n=>n]].forEach(([id,k,f])=>$('#'+id).addEventListener('change',e=>{banca[k]=f(e.target.value);saveB();renderAna()}));
@@ -876,13 +908,22 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
 function layout(){const sv=Array.isArray(banca.painel)?banca.painel:[],out=[];
   sv.forEach(x=>{if(BLOCOS.some(b=>b[0]===x.id)&&!out.some(o=>o.id===x.id))out.push({id:x.id,on:x.on!==false})});
   BLOCOS.forEach(b=>{if(!out.some(o=>o.id===b[0]))out.push({id:b[0],on:true})});return out}
+function layoutK(){const sv=Array.isArray(banca.kpis)?banca.kpis:[],out=[];
+  sv.forEach(x=>{if(KPIS.includes(x.id)&&!out.some(o=>o.id===x.id))out.push({id:x.id,on:x.on!==false})});
+  KPIS.forEach(k=>{if(!out.some(o=>o.id===k))out.push({id:k,on:true})});return out}
+function aplicarKpis(){const L=layoutK();document.querySelectorAll('#kpis [data-kid]').forEach(e=>{const i=L.findIndex(x=>x.id===e.dataset.kid);if(i>=0){e.style.order=i;e.hidden=!L[i].on}})}
+function renderLayoutK(){const L=layoutK();
+  $('#layK').innerHTML=L.map((x,i)=>`<div class="lr"><label><input type="checkbox" data-kk="${esc(x.id)}" ${x.on?'checked':''}> ${esc(x.id)}</label><span><button class="s" type="button" data-kv="${i}:-1" aria-label="Subir" ${i===0?'disabled':''}>▲</button> <button class="s" type="button" data-kv="${i}:1" aria-label="Descer" ${i===L.length-1?'disabled':''}>▼</button></span></div>`).join('')}
+$('#layK').addEventListener('click',e=>{const mv=e.target.dataset.kv;if(!mv)return;const[i,d]=mv.split(':').map(Number),L=layoutK(),j=i+d;if(j<0||j>=L.length)return;
+  [L[i],L[j]]=[L[j],L[i]];banca.kpis=L;saveB();aplicarKpis();renderLayoutK()});
+$('#layK').addEventListener('change',e=>{const k=e.target.dataset.kk;if(!k)return;const L=layoutK();L.find(x=>x.id===k).on=e.target.checked;banca.kpis=L;saveB();aplicarKpis()});
 function aplicarLayout(){layout().forEach((x,i)=>{const e=document.querySelector(`[data-blk="${x.id}"]`);if(e){e.style.order=i;e.hidden=!x.on}})}
-function renderLayout(){const L=layout(),nm=Object.fromEntries(BLOCOS);
+function renderLayout(){renderLayoutK();const L=layout(),nm=Object.fromEntries(BLOCOS);
   $('#lay').innerHTML=L.map((x,i)=>`<div class="lr"><label><input type="checkbox" data-lk="${x.id}" ${x.on?'checked':''}> ${esc(nm[x.id])}</label><span><button class="s" type="button" data-mv="${i}:-1" aria-label="Subir" ${i===0?'disabled':''}>▲</button> <button class="s" type="button" data-mv="${i}:1" aria-label="Descer" ${i===L.length-1?'disabled':''}>▼</button></span></div>`).join('')}
 $('#lay').addEventListener('click',e=>{const mv=e.target.dataset.mv;if(!mv)return;const[i,d]=mv.split(':').map(Number),L=layout(),j=i+d;if(j<0||j>=L.length)return;
   [L[i],L[j]]=[L[j],L[i]];banca.painel=L;saveB();aplicarLayout();renderLayout()});
 $('#lay').addEventListener('change',e=>{const k=e.target.dataset.lk;if(!k)return;const L=layout();L.find(x=>x.id===k).on=e.target.checked;banca.painel=L;saveB();aplicarLayout()});
-$('#layReset').onclick=()=>{delete banca.painel;saveB();aplicarLayout();renderLayout()};
+$('#layReset').onclick=()=>{delete banca.painel;delete banca.kpis;saveB();aplicarLayout();aplicarKpis();renderLayout()};
 $('#btnMenu').onclick=()=>{const m=$('#menu');m.hidden=!m.hidden;$('#btnMenu').setAttribute('aria-expanded',String(!m.hidden));if(!m.hidden){renderLayout();renderAna()}};
 $('#filtroAtivo').addEventListener('click',e=>{if(e.target.closest('#limpaF')){$('#aD').value='';$('#aA').value='';renderAna()}});
 function aplicaOculto(){document.body.classList.toggle('oc',OCULTAR);$('#btnVal').setAttribute('aria-pressed',String(OCULTAR));$('#eye').textContent=OCULTAR?'🙈':'👁';$('#valTxt').textContent=OCULTAR?'Valores ocultos':'Valores'}
