@@ -51,10 +51,6 @@ input,select{width:100%;font:inherit;padding:7px;border:1px solid var(--line);bo
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
 .kpi{background:#fff;border-radius:10px;padding:12px 14px}
 .kpi small{color:var(--mut);display:block}.kpi b{font-size:21px}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;margin:6px 0 18px}
-th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);font-size:14px}
-th:first-child,td:first-child{text-align:left}
-th{background:#f4f6f9;color:var(--mut);font-weight:600;font-size:12px}
 h2{font-size:16px;margin:18px 0 4px}
 .msg{color:var(--mut);padding:18px;text-align:center}
 .prog{height:6px;background:#dfe3ea;border-radius:3px;margin:8px 0;overflow:hidden}.prog i{display:block;height:100%;background:var(--blue);width:0;transition:width .2s}
@@ -159,7 +155,10 @@ header h1,.lgBox h1{font-family:'ODias',Impact,'Arial Black',sans-serif;font-wei
  96%{text-shadow:-3px 0 rgba(0,229,255,.9),3px 0 rgba(255,30,30,.95),0 3px 10px rgba(0,0,0,.55);transform:translateX(1px)}}
 @media(prefers-reduced-motion:reduce){header h1,.lgBox h1{animation:none}}
 .pill.vivo{background:#3a0f0f;color:#ff6b6b}
-.tb{width:100%;border-collapse:collapse;font-size:14px;table-layout:auto}
+.tb{width:100%;border-collapse:collapse;font-size:14px;table-layout:auto;background:transparent;margin:0;border-radius:0;overflow:visible}
+.tb th,.tb td,.tb tr{background:transparent}
+.tb td{color:var(--ink)}
+.tb td.pos{color:var(--g)}.tb td.neg{color:var(--r)}.tb td.nm{color:#f4f4f4}
 .tb th{font-size:11px;letter-spacing:.06em;color:var(--mut);text-align:center;padding:4px 2px 6px;font-weight:600;text-transform:uppercase;border-bottom:1px solid #3a2222}
 .tb td{padding:9px 2px;text-align:center;border-bottom:1px solid #241a1a;vertical-align:middle}
 .tb th.nm,.tb td.nm{text-align:left;padding-left:6px;width:100%}.tb td.nm{font-weight:600;line-height:1.25}
@@ -169,6 +168,19 @@ header h1,.lgBox h1{font-family:'ODias',Impact,'Arial Black',sans-serif;font-wei
 .ps .p1{background:#f2b01e;color:#1a1200}.ps .p2{background:#c9ced6;color:#111}.ps .p3{background:#c08457;color:#1a0d00}
 .mvu{color:var(--g);font-weight:700;font-size:12px}.mvd{color:var(--r);font-weight:700;font-size:12px}.mv0{color:var(--mut);font-size:12px}.mvn{color:var(--y);font-size:13px}
 .dr td{padding:0 0 10px 8px;text-align:left;border-bottom:1px solid #241a1a}.dr .sg{margin:6px 0 10px}
+button.lb{padding:4px 12px;font-size:12px}.lbs{gap:6px}
+.listbar{display:flex;align-items:center;justify-content:space-between;margin:10px 0 4px}.listbar button{padding:7px 12px;font-size:13px}
+.tk{margin:8px 0}
+.hd{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:11px 12px}
+.hd:active{background:#1a1212}
+.hl{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ht{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr2{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap;font-size:13px}
+.hd[aria-expanded=true] .ch{transform:rotate(90deg)}
+.bd{border-top:1px dashed #3a2222}
+.dots{display:inline-flex;gap:3px;vertical-align:middle}.dots i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid #777}
+.dots i.green{background:var(--g);border-color:var(--g)}.dots i.red{background:var(--r);border-color:var(--r)}.dots i.anulada{background:var(--y);border-color:var(--y)}
 @media(max-width:560px){.tk img{width:48px;height:48px}}
 </style>
 </head>
@@ -254,6 +266,7 @@ header h1,.lgBox h1{font-family:'ODias',Impact,'Arial Black',sans-serif;font-wei
 <div><label>Casa</label><select id="fC"><option value="">Todas</option></select></div>
 <div><label>Busca</label><input id="fQ" placeholder="time, mercado, ID"></div>
 </div>
+<div class="listbar"><small id="listCount" class="mk"></small><button class="s" id="btnExp" type="button">⤢ Expandir tudo</button></div>
 <div id="list"></div>
 <div class="bar">
 <button class="s" id="exJ">Exportar backup (JSON)</button>
@@ -620,24 +633,37 @@ function fillFilters(){
 }
 ['fS','fE','fC','fQ'].forEach(i=>$('#'+i).addEventListener('input',renderList));
 function fdate(s){if(!s)return '';const d=new Date(s);return isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
+const abertos=new Set();
+function tituloB(b){const L=legsOf(b),p0=L[0]||{},ev=p0.evento||'(sem evento)',ic=ico(p0.esporte||b.esporte);
+  if(L.length<2)return `${ic} ${esc(ev)}`;
+  return `${ic} ${esc(ev)}${new Set(L.map(p=>p.evento)).size===1?'':' +'+(L.length-1)}`}
+function subB(b){const L=legsOf(b),n=L.length;
+  const dots=n>1?`<span class="dots">${L.map(p=>{const r=resOf(b,p);return `<i class="${r?r.toLowerCase():''}"></i>`}).join('')}</span> `:'';
+  const t=n>1?(b.tipo==='Simples'?'Criar Aposta':esc(b.tipo))+' · '+n+' sel.':(esc([L[0]&&L[0].mercado,L[0]&&L[0].jogador,L[0]&&L[0].selecao].filter(Boolean).join(' · '))||esc(b.tipo));
+  return `${dots}${t} · @${(+b.odd).toFixed(2).replace('.',',')} · ${brl(stake(b))}`}
+function barraLista(){const ids=[...document.querySelectorAll('#list .tk')].map(e=>e.dataset.id),al=ids.some(i=>abertos.has(i));
+  $('#btnExp').textContent=al?'⤡ Recolher tudo':'⤢ Expandir tudo';$('#btnExp').setAttribute('aria-pressed',String(al));
+  $('#listCount').textContent=ids.length?ids.length+' bilhete'+(ids.length>1?'s':''):''}
 function renderList(){
   fillFilters();
   const s=$('#fS').value,e=$('#fE').value,c=$('#fC').value,q=$('#fQ').value.toLowerCase();
   const arr=bets.filter(b=>(!s||b.status===s)&&(!e||sportsOf(b).includes(e))&&(!c||b.casa===c)&&(!q||[b.evento,b.mercado,b.selecao,b.bid,b.casa].join(' ').toLowerCase().includes(q)));
-  if(!arr.length){$('#list').innerHTML='<div class="msg">Nenhuma aposta. Importe um bilhete na aba Importar.</div>';return}
+  if(!arr.length){$('#list').innerHTML='<div class="msg">Nenhuma aposta. Importe um bilhete na aba Importar.</div>';barraLista();return}
   $('#list').innerHTML=arr.map(b=>{
-    const p=profit(b),cls=b.status.toLowerCase();
-    return `<div class="tk ${cls}" data-id="${b.id}"><div class="top">${b.img?`<img src="${b.img}" alt="">`:''}
+    const p=profit(b),cls=b.status.toLowerCase(),ab=abertos.has(b.id);
+    return `<div class="tk ${cls}" data-id="${b.id}"><button type="button" class="hd" data-a="tog" aria-expanded="${ab}"><span class="hl"><span class="ht">${tituloB(b)}</span><span class="hs">${subB(b)}</span></span><span class="hr2"><span class="pill ${cls}">${b.status}</span><small class="${p==null?'':p>=0?'pos':'neg'}">${p==null?'Possível '+brl(b.possivel):(p>=0?'+':'')+brl(p)}</small></span><span class="ch">▸</span></button>
+    <div class="bd"${ab?'':' hidden'}><div class="top">${b.img?`<img src="${b.img}" alt="">`:''}
     <div class="inf">${legsOf(b).map((p,i)=>legRowB(b,p,i)).join('')}
-    <div class="mk">${esc(sportsOf(b).join(' + '))} · ${esc(b.tipo)}${legsOf(b).length>1?(b.tipo==='Simples'?' · Criar Aposta':'')+' ('+legsOf(b).length+' seleções)':''}${b.casa?' · '+esc(b.casa):''} · ${fdate(b.dataEvento||b.data)}${b.bid?' · ID '+esc(b.bid):''}</div></div>
-    <div class="num"><span class="pill ${cls}">${b.status}</span><b>@ ${(+b.odd).toFixed(2)}</b><span>${brl(stake(b))}</span>
-    <div class="${p==null?'':p>=0?'pos':'neg'}">${p==null?'Possível '+brl(b.possivel):(p>=0?'+':'')+brl(p)}</div></div></div>
-    <div class="act"><button class="s" data-a="Green">Green</button><button class="s" data-a="Red">Red</button><button class="s" data-a="Anulada">Anulada</button><button class="s" data-a="Cashout">Cashout</button><button class="s" data-a="Aberto">Reabrir</button><button class="s" data-a="edit">Editar</button><button class="d" data-a="del">Excluir</button></div></div>`}).join('');
+    <div class="mk">${esc(sportsOf(b).join(' + '))} · ${esc(b.tipo)}${legsOf(b).length>1?(b.tipo==='Simples'?' · Criar Aposta':'')+' ('+legsOf(b).length+' seleções)':''}${b.casa?' · '+esc(b.casa):''} · ${fdate(b.dataEvento||b.data)}${b.bid?' · ID '+esc(b.bid):''}</div></div></div>
+    <div class="act"><button class="s" data-a="Green">Green</button><button class="s" data-a="Red">Red</button><button class="s" data-a="Anulada">Anulada</button><button class="s" data-a="Cashout">Cashout</button><button class="s" data-a="Aberto">Reabrir</button><button class="s" data-a="edit">Editar</button><button class="d" data-a="del">Excluir</button></div></div></div>`}).join('');
+  barraLista();
 }
+$('#btnExp').onclick=()=>{const ids=[...document.querySelectorAll('#list .tk')].map(e=>e.dataset.id),al=ids.some(i=>abertos.has(i));ids.forEach(i=>al?abertos.delete(i):abertos.add(i));renderList()};
 $('#list').addEventListener('click',e=>{
-  const a=e.target.dataset.a;if(!a)return;
-  const b=bets.find(x=>x.id===e.target.closest('.tk').dataset.id);if(!b)return;
-  if(a==='leg'){const i=+e.target.dataset.i,v=e.target.dataset.v;setLegRes(b,i,resOf(b,legsOf(b)[i])===v?'':v);save();renderList();return}
+  const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;
+  if(a==='tog'){const card=t.closest('.tk'),bd=card.querySelector('.bd');bd.hidden=!bd.hidden;t.setAttribute('aria-expanded',String(!bd.hidden));if(bd.hidden)abertos.delete(card.dataset.id);else abertos.add(card.dataset.id);barraLista();return}
+  const b=bets.find(x=>x.id===t.closest('.tk').dataset.id);if(!b)return;
+  if(a==='leg'){const i=+t.dataset.i,v=t.dataset.v;setLegRes(b,i,resOf(b,legsOf(b)[i])===v?'':v);save();renderList();return}
   if(a==='edit'){editBet(b);return}
   if(a==='del'){if(!confirm('Excluir esta aposta?'))return;bets=bets.filter(x=>x!==b)}
   else{
