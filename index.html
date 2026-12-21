@@ -181,6 +181,7 @@ button.lb{padding:4px 12px;font-size:12px}.lbs{gap:6px}
 .bd{border-top:1px dashed #3a2222}
 .dots{display:inline-flex;gap:3px;vertical-align:middle}.dots i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid #777}
 .dots i.green{background:var(--g);border-color:var(--g)}.dots i.red{background:var(--r);border-color:var(--r)}.dots i.anulada{background:var(--y);border-color:var(--y)}
+input[type=search]{-webkit-appearance:none;appearance:none}
 @media(max-width:560px){.tk img{width:48px;height:48px}}
 </style>
 </head>
@@ -264,7 +265,7 @@ button.lb{padding:4px 12px;font-size:12px}.lbs{gap:6px}
 <div><label>Status</label><select id="fS"><option value="">Todos</option><option>Aberto</option><option>Green</option><option>Red</option><option>Anulada</option><option>Cashout</option></select></div>
 <div><label>Esporte</label><select id="fE"><option value="">Todos</option></select></div>
 <div><label>Casa</label><select id="fC"><option value="">Todas</option></select></div>
-<div><label>Busca</label><input id="fQ" placeholder="time, mercado, ID"></div>
+<div><label>Busca</label><input id="fQ" type="search" name="busca_bilhetes" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="time, mercado, ID"></div>
 </div>
 <div class="listbar"><small id="listCount" class="mk"></small><button class="s" id="btnExp" type="button">⤢ Expandir tudo</button></div>
 <div id="list"></div>
@@ -372,10 +373,12 @@ function cleanTeam(s){
   for(const n of ALLT){const i=lo.indexOf(n);if(i>=0)return s.substr(i,n.length)}
   const t=s.split(/\s+/);
   while(t.length>1&&(t[0].length<2||/^[oO0]{2}$/.test(t[0])||/[^\p{L}\p{N}.'-]/u.test(t[0])))t.shift();
-  return t.join(' ').trim();
+  return t.join(' ').trim().replace(/\bAI(?=[-\s][A-Z])/g,'Al');
 }
 function teamByCode(ev,code){
-  const c=code.toLowerCase(),ok=ev.split(' x ').filter(Boolean).filter(t=>{const n=t.toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');if(n[0]!==c[0])return false;let k=0;for(const ch of n){if(ch===c[k])k++}return k===c.length});
+  const c=code.toLowerCase(),ok=ev.split(' x ').filter(Boolean).filter(t=>{
+    const ws=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(Boolean);
+    return ws.some((w,wi)=>{if(w[0]!==c[0])return false;const rest=ws.slice(wi).join('');let k=0;for(const ch of rest){if(ch===c[k])k++}return k===c.length})});
   return ok.length===1?ok[0]:'';
 }
 const SIMPLIFICA=[[/\brecep[cç][õo]es\s+completad[ao]s\b/i,'Recepções'],[/\brecep[cç][ãa]o\s+completada\b/i,'Recepção']];
@@ -383,7 +386,7 @@ function limpaMercado(m,jog){
   m=String(m||'').replace(/\(\s*incl[^)]*\)?/ig,'').replace(/\s+/g,' ').trim();
   m=m.replace(/\s*(mais\s*de\s*\/\s*menos\s*de|mais\s*\/\s*menos(\s+de)?|acima\s*\/\s*abaixo|over\s*\/\s*under)\s*$/i,'').trim();
   let jm=false;
-  if(/^jogador\s+/i.test(m)){m=m.replace(/^jogador\s+/i,'');jm=true}
+  if(/^jogador\b\s*[-–]?\s*/i.test(m)){m=m.replace(/^jogador\b\s*[-–]?\s*/i,'');jm=true}
   if(/\s+(do|de)\s+jogador$/i.test(m)){m=m.replace(/\s+(do|de)\s+jogador$/i,'');jm=true}
   if(/\s*-\s*jogador$/i.test(m)){m=m.replace(/\s*-\s*jogador$/i,'');jm=true}
   SIMPLIFICA.forEach(([re,t])=>{m=m.replace(re,t)});
@@ -412,10 +415,11 @@ function teamIn(ev,sel){sel=(sel||'').toLowerCase();return(ev||'').split(/ x /i)
 const SELX=/(^|\s)(mais|menos|acima|abaixo|over|under|sim|n[aã]o|empate)\b|\d[.,]\d|\([A-Za-z]{2,4}\)/i;
 const MKC=/^\(?\s*incluindo|prorroga[cç][aã]o\)?$|^\)$/i;
 const NEST=/\(\s*[^()]+?\s*\(\s*[A-Za-z]{2,4}\s*\)\s*\)?/;
-const isSel=l=>!MKC.test(l)&&!NEST.test(l)&&!/mais de\/menos de|mais\/menos/i.test(l)&&(/\([A-Za-z]{2,4}\)\s*\S/.test(l)||/^(mais|menos|acima|abaixo|over|under)\s/i.test(l)||/^(sim|n[aã]o|empate)$/i.test(l));
+const isSel=l=>!MKC.test(l)&&!NEST.test(l)&&!/mais de\/menos de|mais\/menos/i.test(l)&&(/\([A-Za-z]{2,4}\)\s*(mais|menos|acima|abaixo|over|under|sim|n[aã]o|\d)/i.test(l)||/^(mais|menos|acima|abaixo|over|under)\s/i.test(l)||/^(sim|n[aã]o|empate)$/i.test(l));
 function parseLeg(ls,date){
   let odd=NaN;
   ls=ls.map((l,i)=>{
+    if(i===0&&isNaN(odd)&&/^[1-9]\d{2}$/.test(l)){odd=+(l[0]+'.'+l.slice(1));return ''}
     const m=i<2&&isNaN(odd)&&l.match(i===0?/^(.*?\S)\s+(\d{1,3}[.,]\d{2}|\d{3})$/:/^(.*?\S)\s+(\d{1,3}[.,]\d{2})$/);
     if(m){const n=m[2];odd=/[.,]/.test(n)?pn(n):+(n[0]+'.'+n.slice(1));return m[1]}return l})
     .filter(l=>{if(/^\d{1,3}[.,]\d{2}$/.test(l)){if(isNaN(odd))odd=pn(l);return false}return true})
@@ -433,7 +437,9 @@ function parseLeg(ls,date){
     const sel=g.sel.replace(/\s+[OoQ0©®@]$/,'').trim();
     let mk=g.mk,jn='',cn='';const n0=mk.match(NEST);
     if(n0){const m2=n0[0].match(/\(\s*([^()]+?)\s*\(\s*([A-Za-z]{2,4})\s*\)/);if(m2){jn=m2[1].trim();cn=m2[2]}mk=mk.replace(n0[0],' ').replace(/\s+/g,' ').trim()}
-    const pl=sel.match(/^(.+?)\s*\(([A-Za-z]{2,4})\)\s*(.*)$/),jog=pl?pl[1].trim():jn,linha=pl?pl[3].trim():sel,cod=pl?pl[2]:cn;
+    const pl=sel.match(/^(.+?)\s*\(([A-Za-z]{2,4})\)\s*(.*)$/);
+    if(!pl&&!jn){const m3=mk.match(/^(.+?)\s*\(\s*([A-Za-z]{2,4})\s*\)\s*(.*)$/);if(m3){jn=m3[1].trim();if(/jogador\s*[-–]/i.test(jn))jn=jn.replace(/^.*?jogador\s*[-–]\s*/i,'');else{const w=jn.split(/\s+/);while(w.length>1&&(w[0].length<2||/^[oO0]{2}$/.test(w[0])||/[^\p{L}\p{N}.'-]/u.test(w[0])))w.shift();jn=w.join(' ')}cn=m3[2];mk=m3[3].trim()}}
+    const jog=pl?pl[1].trim():jn,linha=pl?pl[3].trim():sel,cod=pl?pl[2]:cn;
     const nm=normMarket(mk,ev,jog),sp=sportOf(ev,nm.m,sel);
     return{evento:ev,mercado:nm.m,jogador:jog,selecao:linha,odd:groups.length===1?odd:null,esporte:sp[0],campeonato:sp[1],time:nm.t||(cod?teamByCode(ev,cod):'')||teamIn(ev,sel),dataEvento:date};
   });
@@ -648,7 +654,7 @@ function renderList(){
   fillFilters();
   const s=$('#fS').value,e=$('#fE').value,c=$('#fC').value,q=$('#fQ').value.toLowerCase();
   const arr=bets.filter(b=>(!s||b.status===s)&&(!e||sportsOf(b).includes(e))&&(!c||b.casa===c)&&(!q||[b.evento,b.mercado,b.selecao,b.bid,b.casa].join(' ').toLowerCase().includes(q)));
-  if(!arr.length){$('#list').innerHTML='<div class="msg">Nenhuma aposta. Importe um bilhete na aba Importar.</div>';barraLista();return}
+  if(!arr.length){$('#list').innerHTML=bets.length?`<div class="msg">Nenhum bilhete com esses filtros (${bets.length} no total).<br><button class="s" type="button" data-a="limpaf" style="margin-top:10px">Limpar filtros</button></div>`:'<div class="msg">Nenhuma aposta. Importe um bilhete na aba Importar.</div>';barraLista();return}
   $('#list').innerHTML=arr.map(b=>{
     const p=profit(b),cls=b.status.toLowerCase(),ab=abertos.has(b.id);
     return `<div class="tk ${cls}" data-id="${b.id}"><button type="button" class="hd" data-a="tog" aria-expanded="${ab}"><span class="hl"><span class="ht">${tituloB(b)}</span><span class="hs">${subB(b)}</span></span><span class="hr2"><span class="pill ${cls}">${b.status}</span><small class="${p==null?'':p>=0?'pos':'neg'}">${p==null?'Possível '+brl(b.possivel):(p>=0?'+':'')+brl(p)}</small></span><span class="ch">▸</span></button>
@@ -661,6 +667,7 @@ function renderList(){
 $('#btnExp').onclick=()=>{const ids=[...document.querySelectorAll('#list .tk')].map(e=>e.dataset.id),al=ids.some(i=>abertos.has(i));ids.forEach(i=>al?abertos.delete(i):abertos.add(i));renderList()};
 $('#list').addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;
+  if(a==='limpaf'){['fS','fE','fC','fQ'].forEach(id=>$('#'+id).value='');renderList();return}
   if(a==='tog'){const card=t.closest('.tk'),bd=card.querySelector('.bd');bd.hidden=!bd.hidden;t.setAttribute('aria-expanded',String(!bd.hidden));if(bd.hidden)abertos.delete(card.dataset.id);else abertos.add(card.dataset.id);barraLista();return}
   const b=bets.find(x=>x.id===t.closest('.tk').dataset.id);if(!b)return;
   if(a==='leg'){const i=+t.dataset.i,v=t.dataset.v;setLegRes(b,i,resOf(b,legsOf(b)[i])===v?'':v);save();renderList();return}
@@ -974,7 +981,7 @@ function sha256(msg){
   return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
 }
 function logado(){try{return sessionStorage.getItem(SESS_KEY)===LOGIN_HASH||localStorage.getItem(LOG_KEY)===LOGIN_HASH}catch(e){return false}}
-function destravar(){document.body.classList.remove('locked');$('#lgPass').value='';$('#lgErr').textContent='';renderAna();renderList();sincronizar()}
+function destravar(){$('#fQ').value='';document.body.classList.remove('locked');$('#lgPass').value='';$('#lgErr').textContent='';renderAna();renderList();sincronizar()}
 function mostrarLogin(){document.body.classList.add('locked');$('#lgImg').src=document.querySelector('header .logo').src;setTimeout(()=>$('#lgPass').focus(),150)}
 let lgErros=0,lgAte=0;
 function lgErro(t){const e=$('#lgErr'),b=document.querySelector('.lgBox');e.textContent=t;b.classList.remove('tremer');void b.offsetWidth;b.classList.add('tremer');$('#lgPass').value='';$('#lgPass').focus()}
