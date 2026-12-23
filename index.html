@@ -182,6 +182,7 @@ button.lb{padding:4px 12px;font-size:12px}.lbs{gap:6px}
 .dots{display:inline-flex;gap:3px;vertical-align:middle}.dots i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid #777}
 .dots i.green{background:var(--g);border-color:var(--g)}.dots i.red{background:var(--r);border-color:var(--r)}.dots i.anulada{background:var(--y);border-color:var(--y)}
 input[type=search]{-webkit-appearance:none;appearance:none}
+input.falta{border-color:var(--y)!important;box-shadow:inset 0 0 0 1px var(--y)}
 @media(max-width:560px){.tk img{width:48px;height:48px}}
 </style>
 </head>
@@ -368,6 +369,7 @@ function sportOf(ev,mk,sel){
   return['Futebol',''];
 }
 const ALLT=NBA.concat(NHL,NFL);
+function stripNoise(s){const t=String(s).trim().split(/\s+/);while(t.length>1&&(t[0].length<2||/^[oO0]{2}$/.test(t[0])||/[^\p{L}\p{N}.'-]/u.test(t[0])))t.shift();return t.join(' ')}
 function cleanTeam(s){
   const lo=s.toLowerCase();
   for(const n of ALLT){const i=lo.indexOf(n);if(i>=0)return s.substr(i,n.length)}
@@ -428,7 +430,9 @@ function parseLeg(ls,date){
   if(m){a=m[1];b=m[2];rest=ls.slice(1)}else{a=ls[0]||'';b=ls[1]||'';rest=ls.slice(2)}
   const ev=[cleanTeam(a),cleanTeam(b)].filter(Boolean).join(' x ');
   const groups=[];let acc=[];
-  rest.forEach(l=>{if(isSel(l)){groups.push({mk:acc.join(' '),sel:l});acc=[]}else acc.push(l)});
+  const teams=ev.split(' x ').map(t=>t.trim().toLowerCase()).filter(Boolean);
+  const teamSel=l=>{const lc=stripNoise(l).toLowerCase();return teams.some(t=>{if(!lc.startsWith(t))return false;const r=lc.slice(t.length).trim();return !r||/^(ou\s+\S+.*|[+-]\s*\d[\d.,]*|[+-]?\d[\d.,]*|\(.*\)|(mais|menos|acima|abaixo|over|under)\b.*)$/.test(r)})};
+  rest.forEach(l=>{const a=isSel(l),b=!a&&!MKC.test(l)&&teamSel(l);if(a||b){groups.push({mk:acc.join(' '),sel:b?stripNoise(l):l});acc=[]}else acc.push(l)});
   if(acc.length){
     if(!groups.length){const last=acc[acc.length-1],has=!MKC.test(last)&&SELX.test(last);groups.push(has?{mk:acc.slice(0,-1).join(' '),sel:last}:{mk:acc.join(' '),sel:''})}
     else groups.push({mk:acc.join(' '),sel:''})}
@@ -622,6 +626,8 @@ function addDraft(o){
     else if(t.dataset.add!==undefined){legsEl.insertAdjacentHTML('beforeend',legBlock({}));renum()}
     else if(t.dataset.x!==undefined)d.remove();
     else if(t.dataset.save!==undefined)confirmar()});
+  const marca=()=>d.querySelectorAll('[data-p="evento"],[data-p="mercado"],[data-p="selecao"],[data-k="odd"],[data-k="stake"]').forEach(i=>i.classList.toggle('falta',!i.value.trim()));
+  d.addEventListener('input',marca);marca();
   renum();$('#drafts').prepend(d);
 }
 $('#manual').onclick=()=>addDraft({legs:[{}],status:'Aberto',data:new Date(new Date()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16)});
