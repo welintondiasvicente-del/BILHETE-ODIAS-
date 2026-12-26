@@ -191,10 +191,8 @@ input.falta{border-color:var(--y)!important;box-shadow:inset 0 0 0 1px var(--y)}
 <div class="lgBox">
 <span class="logowrap"><img class="logo" id="lgImg" alt="O DIAS"></span>
 <h1 id="lgT">O DIAS</h1><p class="sub">GERENCIADOR DE BILHETES</p>
-<form id="lgForm" autocomplete="on">
-<input type="text" name="usuario" value="odias" autocomplete="username" hidden>
-<div class="lgIn"><input id="lgPass" type="password" name="senha" placeholder="Senha" autocomplete="current-password" aria-label="Senha" required><button type="button" id="lgEye" class="s" aria-label="Mostrar senha">👁</button></div>
-<label class="lgKeep"><input type="checkbox" id="lgKeep"> Manter conectado neste aparelho</label>
+<form id="lgForm" autocomplete="off">
+<div class="lgIn"><input id="lgPass" type="password" name="senha" placeholder="Senha" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-label="Senha" required><button type="button" id="lgEye" class="s" aria-label="Mostrar senha">👁</button></div>
 <div id="lgErr" class="lgErr" role="alert"></div>
 <button class="p" type="submit" id="lgGo">Entrar</button>
 </form>
@@ -398,7 +396,8 @@ function limpaMercado(m,jog){
 }
 function migrarMercados(){
   let ch=false;
-  bets.forEach(b=>{if(b.pernas&&b.pernas.length){b.pernas.forEach(p=>{const n=limpaMercado(p.mercado,p.jogador);if(n!==p.mercado){p.mercado=n;ch=true}});
+  bets.forEach(b=>{if(b.pernas&&b.pernas.length){b.pernas.forEach(p=>{const n=limpaMercado(p.mercado,p.jogador);if(n!==p.mercado){p.mercado=n;ch=true}
+      if(p.jogador&&p.time&&!p.timeJogador){p.timeJogador=p.time;p.time='';ch=true}});
     const j=b.pernas.map(p=>p.mercado).join(' | ');if(j!==b.mercado){b.mercado=j;ch=true}}});
   if(ch){const so=syncOff;syncOff=true;save();syncOff=so}
 }
@@ -445,7 +444,7 @@ function parseLeg(ls,date){
     if(!pl&&!jn){const m3=mk.match(/^(.+?)\s*\(\s*([A-Za-z]{2,4})\s*\)\s*(.*)$/);if(m3){jn=m3[1].trim();if(/jogador\s*[-–]/i.test(jn))jn=jn.replace(/^.*?jogador\s*[-–]\s*/i,'');else{const w=jn.split(/\s+/);while(w.length>1&&(w[0].length<2||/^[oO0]{2}$/.test(w[0])||/[^\p{L}\p{N}.'-]/u.test(w[0])))w.shift();jn=w.join(' ')}cn=m3[2];mk=m3[3].trim()}}
     const jog=pl?pl[1].trim():jn,linha=pl?pl[3].trim():sel,cod=pl?pl[2]:cn;
     const nm=normMarket(mk,ev,jog),sp=sportOf(ev,nm.m,sel);
-    return{evento:ev,mercado:nm.m,jogador:jog,selecao:linha,odd:groups.length===1?odd:null,esporte:sp[0],campeonato:sp[1],time:nm.t||(cod?teamByCode(ev,cod):'')||teamIn(ev,sel),dataEvento:date};
+    return{evento:ev,mercado:nm.m,jogador:jog,selecao:linha,odd:groups.length===1?odd:null,esporte:sp[0],campeonato:sp[1],time:jog?'':(nm.t||teamIn(ev,sel)),timeJogador:jog?((cod?teamByCode(ev,cod):'')||nm.t||''):'',dataEvento:date};
   });
 }
 function parse(text){
@@ -536,7 +535,7 @@ function setLegRes(b,idx,res){
       b.retorno=rs.includes('Anulada')&&pr?+(stake(b)*pr).toFixed(2):(b.possivel||+(stake(b)*b.odd).toFixed(2))}}
 }
 function legRowB(b,p,i){
-  const prev=legsOf(b)[i-1],showEv=!prev||prev.evento!==p.evento,r=resOf(b,p),multi=legsOf(b).length>1,pick=[p.jogador,p.selecao].filter(Boolean).join(' · ');
+  const prev=legsOf(b)[i-1],showEv=!prev||prev.evento!==p.evento,r=resOf(b,p),multi=legsOf(b).length>1,pick=[p.jogador?p.jogador+(p.timeJogador?' ('+p.timeJogador+')':''):'',p.selecao].filter(Boolean).join(' · ');
   const btn=(v)=>`<button type="button" class="s lb${r===v?' on '+v.toLowerCase():''}" data-a="leg" data-i="${i}" data-v="${v}">${v}</button>`;
   return `<div class="lgx">${showEv?`<div class="ev">${ico(p.esporte||b.esporte)} ${esc(p.evento||'(sem evento)')}</div>`:''}<div class="mk">${esc(p.mercado)}</div><div class="sel">${esc(pick)}${p.odd?` <span class="mk">@ ${(+p.odd).toFixed(2)}</span>`:''}${p.momento?` <span class="pill${p.momento==='Ao vivo'?' vivo':''}">${p.momento==='Ao vivo'?'🔴 ':''}${p.momento}</span>`:''}${r?` <span class="pill ${r.toLowerCase()}">${r}</span>`:''}</div>${multi?`<div class="lbs">${btn('Green')}${btn('Red')}${btn('Anulada')}</div>`:''}</div>`;
 }
@@ -577,12 +576,13 @@ async function handle(files){
 const SPORTS=['Futebol','Basquete','Hóquei no Gelo','Futebol Americano','Beisebol','Tênis','Vôlei','Futsal','MMA','Fórmula 1','E-sports','Outro'];
 const fld=(l,k,v,t='text',x='',a='data-k')=>`<div><label>${l}</label><input ${a}="${k}" type="${t}" value="${esc(v)}" ${x}></div>`;
 function sugMomento(p,data){const a=new Date(data),b=new Date(p.dataEvento);return(p.dataEvento&&data&&!isNaN(a)&&!isNaN(b)&&a>=b)?'Ao vivo':'Pré-live'}
+let LBN=0;
 function legBlock(p){
-  const sp=!p.esporte||SPORTS.includes(p.esporte)?SPORTS:[...SPORTS,p.esporte],P=(l,k,t='text',x='')=>fld(l,k,p[k]||'',t,x,'data-p');
+  const sp=!p.esporte||SPORTS.includes(p.esporte)?SPORTS:[...SPORTS,p.esporte],dl='dl'+(++LBN),lst=`list="${dl}"`,P=(l,k,t='text',x='')=>fld(l,k,p[k]||'',t,x,'data-p');
   return `<div class="leg"><div class="lh"><b class="ln"></b><button class="d rm" type="button">Remover</button></div><div class="grid">
-  ${P('Evento','evento')}${P('Mercado apostado','mercado')}${P('Jogador','jogador')}${P('Linha da aposta','selecao')}${P('Odd','odd','number','step="0.01"')}
+  ${P('Evento','evento')}${P('Mercado apostado','mercado')}${P('Jogador','jogador')}${P('Time do jogador (só identifica)','timeJogador','text',lst)}${P('Linha da aposta','selecao')}${P('Odd','odd','number','step="0.01"')}
   <div><label>Esporte</label><select data-p="esporte">${sp.map(s=>`<option ${s===(p.esporte||'Futebol')?'selected':''}>${s}</option>`).join('')}</select></div>
-  ${P('Campeonato','campeonato')}${P('Time apostado','time')}${P('Data do evento','dataEvento','datetime-local')}<div><label>Momento da aposta</label><select data-p="momento">${['Pré-live','Ao vivo'].map(v=>`<option ${v===(p.momento||'Pré-live')?'selected':''}>${v}</option>`).join('')}</select></div><div><label>Resultado da seleção</label><select data-p="res">${['','Green','Red','Anulada'].map(v=>`<option value="${v}" ${v===(p.res||'')?'selected':''}>${v||'Pendente'}</option>`).join('')}</select></div></div></div>`;
+  ${P('Campeonato','campeonato')}${P('Time apostado (só aposta no time)','time','text',lst)}${P('Data do evento','dataEvento','datetime-local')}<div><label>Momento da aposta</label><select data-p="momento">${['Pré-live','Ao vivo'].map(v=>`<option ${v===(p.momento||'Pré-live')?'selected':''}>${v}</option>`).join('')}</select></div><div><label>Resultado da seleção</label><select data-p="res">${['','Green','Red','Anulada'].map(v=>`<option value="${v}" ${v===(p.res||'')?'selected':''}>${v||'Pendente'}</option>`).join('')}</select></div></div><datalist id="${dl}">${(p.evento||'').split(' x ').filter(Boolean).map(t=>`<option value="${esc(t.trim())}">`).join('')}</datalist></div>`;
 }
 function addDraft(o){
   const d=document.createElement('div');d.className='tk aberto';
@@ -620,7 +620,7 @@ function addDraft(o){
     save();d.remove();flash(o.edit?'Alterações salvas':'Aposta salva');
     if(o.edit)document.querySelector('nav button[data-t="lst"]').click();
   };
-  d.addEventListener('input',e=>{if(e.target.dataset.p==='evento'||e.target.dataset.p==='esporte')renum();if(e.target.dataset.p==='odd')recalc();if(e.target.dataset.k==='odd')manualOdd=true});
+  d.addEventListener('input',e=>{if(e.target.dataset.p==='evento'){const L=e.target.closest('.leg').querySelector('datalist');L.innerHTML=e.target.value.split(' x ').filter(Boolean).map(t=>`<option value="${esc(t.trim())}">`).join('')}if(e.target.dataset.p==='evento'||e.target.dataset.p==='esporte')renum();if(e.target.dataset.p==='odd')recalc();if(e.target.dataset.k==='odd')manualOdd=true});
   d.addEventListener('click',e=>{const t=e.target;
     if(t.classList.contains('rm')){t.closest('.leg').remove();renum();recalc()}
     else if(t.dataset.add!==undefined){legsEl.insertAdjacentHTML('beforeend',legBlock({}));renum()}
@@ -738,7 +738,7 @@ function detail(d,sub){
   return Object.entries(gm).sort((a,b)=>b[1].length-a[1].length).map(([k,xs])=>{
     const g=xs.filter(x=>x.r==='Green').length,r=xs.filter(x=>x.r==='Red').length;
     return `<div class="sg"><div class="sh"><b>${esc(k)}</b><span><span class="pos">${g}G</span> · <span class="neg">${r}R</span>${g+r?' · '+(g/(g+r)*100).toFixed(0)+'%':''}</span></div>`+
-      xs.map(x=>`<div class="sl"><div>${esc(x.p.selecao||'—')} <span class="mk">@ ${x.p.odd?(+x.p.odd).toFixed(2).replace('.',','):'—'}</span> <b class="${RC[x.r]||''}">${x.r||'Pendente'}</b></div><small>${ico(x.p.esporte||x.b.esporte)} ${esc(x.p.evento||'')}${x.p.jogador?' · '+esc(x.p.jogador):''} · ${dstr(tm(x.p.dataEvento||x.b.data))} · ${esc(x.b.tipo)}${x.p.momento?' · '+(x.p.momento==='Ao vivo'?'🔴 ':'')+x.p.momento:''}</small></div>`).join('')+'</div>'}).join('');
+      xs.map(x=>`<div class="sl"><div>${esc(x.p.selecao||'—')} <span class="mk">@ ${x.p.odd?(+x.p.odd).toFixed(2).replace('.',','):'—'}</span> <b class="${RC[x.r]||''}">${x.r||'Pendente'}</b></div><small>${ico(x.p.esporte||x.b.esporte)} ${esc(x.p.evento||'')}${x.p.jogador?' · '+esc(x.p.jogador)+(x.p.timeJogador?' ('+esc(x.p.timeJogador)+')':''):''} · ${dstr(tm(x.p.dataEvento||x.b.data))} · ${esc(x.b.tipo)}${x.p.momento?' · '+(x.p.momento==='Ao vivo'?'🔴 ':'')+x.p.momento:''}</small></div>`).join('')+'</div>'}).join('');
 }
 function rank(el,rows,sub,prev){
   if(!rows.length){el.innerHTML='<div class="msg">Sem seleções com Green ou Red. Marque o resultado de cada seleção na aba BILHETES.</div>';return}
@@ -986,7 +986,9 @@ function sha256(msg){
   }
   return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
 }
-function logado(){try{return sessionStorage.getItem(SESS_KEY)===LOGIN_HASH||localStorage.getItem(LOG_KEY)===LOGIN_HASH}catch(e){return false}}
+let SESSAO=false;const BLOQUEIO_SEG=120;   // volta a pedir a senha se o app ficar em segundo plano por mais que isso
+try{sessionStorage.removeItem(SESS_KEY);localStorage.removeItem(LOG_KEY)}catch(e){}   // apaga acessos guardados por versões anteriores
+function logado(){return SESSAO}
 function destravar(){$('#fQ').value='';document.body.classList.remove('locked');$('#lgPass').value='';$('#lgErr').textContent='';renderAna();renderList();sincronizar()}
 function mostrarLogin(){document.body.classList.add('locked');$('#lgImg').src=document.querySelector('header .logo').src;setTimeout(()=>$('#lgPass').focus(),150)}
 let lgErros=0,lgAte=0;
@@ -995,13 +997,14 @@ $('#lgForm').addEventListener('submit',e=>{
   e.preventDefault();
   if(Date.now()<lgAte){lgErro('Muitas tentativas. Aguarde alguns segundos.');return}
   if(sha256(LOGIN_SALT+$('#lgPass').value)===LOGIN_HASH){
-    lgErros=0;const manter=$('#lgKeep').checked;
-    try{if(manter)localStorage.setItem(LOG_KEY,LOGIN_HASH);else sessionStorage.setItem(SESS_KEY,LOGIN_HASH)}catch(x){}
+    lgErros=0;SESSAO=true;
     destravar();
   }else{lgErros++;if(lgErros>=5){lgErros=0;lgAte=Date.now()+30000;lgErro('Muitas tentativas. Aguarde 30 segundos.')}else lgErro('Senha incorreta.')}
 });
 $('#lgEye').onclick=()=>{const i=$('#lgPass'),v=i.type==='password';i.type=v?'text':'password';$('#lgEye').textContent=v?'🙈':'👁';$('#lgEye').setAttribute('aria-label',v?'Ocultar senha':'Mostrar senha')};
-$('#btnSair').onclick=()=>{try{sessionStorage.removeItem(SESS_KEY);localStorage.removeItem(LOG_KEY)}catch(e){}$('#menu').hidden=true;$('#btnMenu').setAttribute('aria-expanded','false');mostrarLogin()};
+function bloquear(){SESSAO=false;$('#menu').hidden=true;$('#btnMenu').setAttribute('aria-expanded','false');mostrarLogin()}
+let saiuEm=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)saiuEm=Date.now();else if(SESSAO&&saiuEm&&Date.now()-saiuEm>BLOQUEIO_SEG*1000)bloquear()});
+$('#btnSair').onclick=()=>{SESSAO=false;$('#menu').hidden=true;$('#btnMenu').setAttribute('aria-expanded','false');mostrarLogin()};
 
 async function limparTudo(){
   const s=await dlg('Isso apaga TODOS os bilhetes, a banca, os depósitos/saques e as metas deste aparelho. Um backup será baixado automaticamente antes. Digite a senha para continuar.',{pass:true,btns:['Apagar tudo','Cancelar']});
